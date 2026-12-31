@@ -5,12 +5,11 @@ enum layer_number {
   _LAYER1,
   _LAYER2,
   _SHIFT,   // MO(1) + MO(2) held together: base letters with Shift
-  _FN,      // LAlt + Bksp held together: F keys, HEB_FW, HEB_SYNC
+  _FN,      // LAlt + Bksp held together: F keys, HEB_SYNC
 };
 
 enum custom_keycodes {
-  HEB_FW = SAFE_RANGE,  // toggle firmware Hebrew support (saved in EEPROM)
-  HEB_SYNC,             // flip the firmware language flag (use when it is out of sync with macOS)
+  HEB_SYNC = SAFE_RANGE,          // flip the firmware language flag (use when it is out of sync with macOS)
   SFT_SDF,              // Shift from the S+D+F combo
 };
 
@@ -114,7 +113,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * |------+------+------+------+------+------|                    |------+------+------+------+------+------|
  * |      |  F1  |  F2  |  F3  |  F4  |  F5  |-------.    ,-------|  F6  |  F7  |  F8  |  F9  | F10  |      |
  * |------+------+------+------+------+------|  NO   |    |  NO   |------+------+------+------+------+------|
- * |      |  F11 |  F12 |      |      |      |-------|    |-------|HEB_FW|HEBSYN|      |      |      |      |
+ * |      |  F11 |  F12 |      |      |      |-------|    |-------|HEBSYN|      |      |      |      |      |
  * `-----------------------------------------/       /     \      \-----------------------------------------'
  *                   |      |      |      | /       /       \      \  |      |      |      |
  *                   |      |      |      |/       /         \      \ |      |      |      |      |
@@ -124,7 +123,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   KC_NO,   KC_NO,   KC_NO,   KC_NO,   KC_NO,   KC_NO,                     KC_NO,   KC_NO,   KC_NO,   KC_NO,   KC_NO,   KC_NO,
   _______, _______, _______, _______, _______, _______,                   _______, _______, _______, _______, _______, _______,
   _______, KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,                     KC_F6,   KC_F7,   KC_F8,   KC_F9,   KC_F10,  _______,
-  _______, KC_F11,  KC_F12,  _______, _______, _______, KC_NO,   KC_NO,  HEB_FW,  HEB_SYNC, _______, _______, _______, _______,
+  _______, KC_F11,  KC_F12,  _______, _______, _______, KC_NO,   KC_NO,  HEB_SYNC, _______, _______, _______, _______, _______,
                              _______, _______, _______, _______, _______, _______, _______, _______
   )
 };
@@ -137,16 +136,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
  * Shift + , types ","  and  Shift + . types ";"  (same as the "Hebrew EN" layout).
  *
  * The keyboard cannot read the macOS input source. It flips its own flag on Ctrl+Space.
- * HEB_SYNC flips the flag by hand. HEB_FW turns the feature on/off (default off).
+ * HEB_SYNC flips the flag by hand. The feature is always on.
  */
-typedef union {
-  uint32_t raw;
-  struct {
-    bool heb_fw : 1;
-  };
-} user_config_t;
-
-static user_config_t user_config;
 static bool heb_lang     = false;  // firmware guess: macOS input source is Hebrew
 static bool user_caps    = false;  // Caps Lock turned on by hand
 static bool caps_wrapped = false;  // Caps Lock turned on by the firmware
@@ -154,15 +145,8 @@ static bool shift_held   = false;
 static uint8_t shift_src = 0;      // who holds Shift: SRC_KEY | SRC_THUMBS | SRC_SDF
 static bool layer1_on    = false;
 
-void keyboard_post_init_user(void) { user_config.raw = eeconfig_read_user(); }
-
-void eeconfig_init_user(void) {
-  user_config.raw = 0;
-  eeconfig_update_user(user_config.raw);
-}
-
 static void heb_update(void) {
-  bool want = user_config.heb_fw && heb_lang && !user_caps && (shift_held || layer1_on);
+  bool want = heb_lang && !user_caps && (shift_held || layer1_on);
   if (want != caps_wrapped) {
     tap_code(KC_CAPS);
     caps_wrapped = want;
@@ -218,7 +202,7 @@ bool oled_task_user(void) {
     oled_write_ln(read_layer_state(), false);
     oled_write_ln(read_keylog(), false);
     oled_write_ln(read_keylogs(), false);
-    oled_write_P(!user_config.heb_fw ? PSTR("Heb FW: off") : heb_lang ? PSTR("Heb FW: HE ") : PSTR("Heb FW: EN "), false);
+    oled_write_P(heb_lang ? PSTR("Lang: HE") : PSTR("Lang: EN"), false);
   } else {
     oled_write(read_logo(), false);
   }
@@ -234,14 +218,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
   }
 
   switch (keycode) {
-    case HEB_FW:
-      if (record->event.pressed) {
-        user_config.heb_fw = !user_config.heb_fw;
-        eeconfig_update_user(user_config.raw);
-        heb_update();
-      }
-      return false;
-
     case HEB_SYNC:
       if (record->event.pressed) {
         heb_lang = !heb_lang;
@@ -264,7 +240,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
     case KC_SPC:
       // Ctrl+Space is the macOS "switch input source" shortcut.
-      if (record->event.pressed && user_config.heb_fw && (get_mods() & MOD_MASK_CTRL) && !(get_mods() & ~MOD_MASK_CTRL)) {
+      if (record->event.pressed && (get_mods() & MOD_MASK_CTRL) && !(get_mods() & ~MOD_MASK_CTRL)) {
         heb_lang = !heb_lang;
       }
       return true;
