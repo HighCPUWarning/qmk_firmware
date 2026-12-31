@@ -183,6 +183,8 @@ layer_state_t layer_state_set_user(layer_state_t state) {
 //SSD1306 OLED update loop, make sure to enable OLED_ENABLE=yes in rules.mk
 #ifdef OLED_ENABLE
 
+#include "logo.h"  // name logo for the second half; make it with gen_logo.py
+
 oled_rotation_t oled_init_user(oled_rotation_t rotation) {
   if (!is_keyboard_master())
     return OLED_ROTATION_180;  // flips the display 180 degrees if offhand
@@ -204,7 +206,7 @@ bool oled_task_user(void) {
     oled_write_ln(read_keylogs(), false);
     oled_write_P(heb_lang ? PSTR("Lang: HE") : PSTR("Lang: EN"), false);
   } else {
-    oled_write(read_logo(), false);
+    oled_write_raw_P(name_logo, sizeof(name_logo));
   }
     return false;
 }
